@@ -24,29 +24,49 @@ Use it only on systems, networks, domains, accounts, and data that you own or ar
 | Assessment history | SQLite storage for sessions, tool results, findings, remediations, and final reports. |
 | Report export | HTML export without extra dependencies; optional PDF export using ReportLab. |
 
-## Requirements
+## Requirements & Dependencies
 
-- Python 3.10 or newer.
-- Required Python packages (in `requirements.txt`):
-  - `colorama>=0.4.6` — colored terminal output.
-  - `phonenumbers>=9.0.0` — local phone number parsing and numbering metadata.
-  - `requests>=2.31.0` — HTTP requests for URL/breach/Ollama/intel lookups.
-  - `beautifulsoup4>=4.12.0` — HTML parsing for public intelligence fetching.
-  - `ddgs>=9.0.0` — DuckDuckGo search for `search_intel`.
-- Optional Python package (in `requirements-optional.txt` / `[pdf]` extra):
-  - `reportlab>=4.0.0` — PDF report export.
-- Ollama and a locally available model for `ai-chat`, `ai-analyze`, and `ai-assess`.
-- External system utilities (install the ones you intend to use and ensure they are on `PATH`):
-  - `nmap` for Nmap scans.
-  - `whois` for registration lookups.
-  - `whatweb` for web technology fingerprinting.
-  - `dig` for DNS lookups.
-  - `nikto` for active web-server checks.
-  - `curl` for HTTP header checks.
-- Optional **Strix** integration (`ghostsec strix` / interactive option `11`):
-  - `strix` CLI (`strix-agent`, e.g., `uv tool install strix-agent` or `curl -sSL https://strix.ai/install | bash`).
-  - Docker (`docker` CLI and running Docker daemon, with user in the `docker` group).
-  - LLM provider environment variables: `STRIX_LLM`, `LLM_API_KEY`, and optionally `LLM_API_BASE` (for local Ollama/LMStudio).
+### 1. Core Runtime
+- **Python** `>= 3.10` (tested on Python 3.12+)
+- **pip** or **uv** (for virtual environments and package/tool installation)
+- **Git** (to clone the repository)
+
+### 2. Python Packages
+- **Required** (`requirements.txt`):
+  - `colorama>=0.4.6` — colored terminal output
+  - `phonenumbers>=9.0.0` — local phone number parsing and numbering metadata
+  - `requests>=2.31.0` — HTTP requests for URL/breach/Ollama/intel lookups
+  - `beautifulsoup4>=4.12.0` — HTML parsing for public intelligence fetching
+  - `ddgs>=9.0.0` — DuckDuckGo search for `search_intel`
+- **Optional** (`requirements-optional.txt` / `[pdf]` extra):
+  - `reportlab>=4.0.0` — PDF report export
+
+### 3. External System & Security Utilities (`PATH`)
+Install the tools you intend to use and ensure they are available on `PATH`:
+- `nmap` — service/version detection and port scanning (`nmap_scan`)
+- `whois` — domain/IP registration lookups (`whois_lookup`)
+- `whatweb` — web technology fingerprinting (`whatweb_scan`)
+- `dig` (`dnsutils` / `bind`) — DNS A, MX, NS, and TXT lookups (`dns_lookup`)
+- `nikto` — active web-server vulnerability checks (`nikto_scan`)
+- `curl` — HTTP/HTTPS header inspection
+
+Example installation on **Arch Linux**:
+```sh
+sudo pacman -S nmap whois bind curl docker ollama
+# whatweb and nikto are available via AUR (e.g., yay -S whatweb nikto)
+```
+
+Example installation on **Debian / Ubuntu**:
+```sh
+sudo apt update && sudo apt install -y nmap whois dnsutils curl whatweb nikto docker.io
+```
+
+### 4. Local AI & Strix Dependencies (Optional)
+- **Ollama** (`ollama`) + a local model (e.g., `qwen2.5:3b` or `qwen2.5:7b`) for `ai-chat`, `ai-analyze`, and `ai-assess`
+- **Strix integration** (`ghostsec strix` / interactive option `11`):
+  - **Strix CLI** (`strix-agent`): install via `uv tool install strix-agent` or `curl -sSL https://strix.ai/install | bash`
+  - **Docker** (`docker` CLI + running `docker` daemon, with your user in the `docker` group) — required by Strix to run its sandbox container (`ghcr.io/usestrix/strix-sandbox`)
+  - **LLM provider environment variables**: `STRIX_LLM`, `LLM_API_KEY`, and optionally `LLM_API_BASE` (for local Ollama/LMStudio)
 
 The standard-library TCP scanner, SQLite database, and HTML exporter do not need those external programs. An agent tool whose executable is missing cannot complete its check.
 
