@@ -7,7 +7,7 @@ from typing import Any
 from ai_core.integrations import build_ghostsec_registry as build_base_registry
 from ai_core.targets import normalize_target
 from ai_core.tools import ToolRegistry, ToolSpec
-from .tools import run_dig, run_nikto, run_nmap, run_whatweb, run_whois
+from .tools import run_dig, run_nikto, run_nmap, run_strix, run_whatweb, run_whois
 
 
 def validate_target(target: Any) -> str:
@@ -50,6 +50,7 @@ def build_full_registry(port_scanner, subdomain_finder) -> ToolRegistry:
         ("headers_lookup", "Retrieve HTTP headers without following redirects.", run_headers),
         ("dns_lookup", "Retrieve DNS A, MX, NS and TXT records.", run_dig),
         ("nikto_scan", "Run an active web-server assessment using Nikto. Requires explicit approval.", run_nikto),
+        ("strix_scan", "Run an external Strix security assessment on an authorized target. Requires explicit approval.", run_strix),
     ]
 
     for name, description, handler in target_tools:

@@ -21,6 +21,7 @@ from ghostsec_engine.agent_loop import run_agentic_assessment
 from ghostsec_engine.registry import build_full_registry
 from ghostsec_engine.storage import create_session, complete_session, list_sessions, get_session
 from ghostsec_engine.export import export_session
+from ghostsec_engine.tools import ScannerExecutionError, run_strix
 
 # Attempt to load colorama for hacker-style colored terminal output
 try:
@@ -365,9 +366,10 @@ def interactive_menu():
         print("  8) Phone Number OSINT")
         print("  9) GhostSec Local AI Analyst")
         print(" 10) AI Security Assessment")
-        print(" 11) Assessment History")
-        print(" 12) View Saved Report")
-        print(" 13) Export Assessment Report")
+        print(" 11) Strix AI Pentesting (External)")
+        print(" 12) Assessment History")
+        print(" 13) View Saved Report")
+        print(" 14) Export Assessment Report")
         print("  0) Exit\n")
         
         choice = input(f"{Fore.RED}zenyxsa@arch{Style.RESET_ALL}:{Fore.BLUE}~{Style.RESET_ALL}# ").strip()
@@ -464,6 +466,29 @@ def interactive_menu():
                     print(f"{Fore.RED}[!] Assessment error: {exc}{Style.RESET_ALL}")
 
         elif choice == "11":
+            target = input("Enter target URL, domain, IP, or local path: ").strip()
+            scan_mode = input("Scan mode (quick/standard/deep, leave empty for default): ").strip().lower() or None
+            if scan_mode is not None and scan_mode not in ("quick", "standard", "deep"):
+                print(f"{Fore.RED}[!] Invalid scan mode. Choose quick, standard, or deep.{Style.RESET_ALL}")
+                input(f"\n{Fore.CYAN}Press [ENTER] to return to the main menu...{Style.RESET_ALL}")
+                continue
+            instruction = input("Custom instruction (leave empty to skip): ").strip() or None
+            confirm = input(f"Confirm you are authorized to assess '{target}' with Strix? [y/N]: ").strip().lower()
+            if confirm not in ("y", "yes"):
+                print(f"{Fore.YELLOW}[!] Strix assessment cancelled.{Style.RESET_ALL}")
+            else:
+                save_prompt = input("Save results to file? (leave empty to skip): ").strip() or None
+                try:
+                    run_strix_assessment(
+                        target,
+                        scan_mode=scan_mode,
+                        instruction=instruction,
+                        output_file=save_prompt,
+                    )
+                except (ValueError, ScannerExecutionError) as exc:
+                    print(f"{Fore.RED}[!] Strix error: {exc}{Style.RESET_ALL}")
+
+        elif choice == "12":
             try:
                 raw_limit = input("Number of recent sessions [20]: ").strip()
                 limit = int(raw_limit) if raw_limit else 20
@@ -471,7 +496,7 @@ def interactive_menu():
             except (OSError, ValueError) as exc:
                 print(f"{Fore.RED}[!] History error: {exc}{Style.RESET_ALL}")
 
-        elif choice == "12":
+        elif choice == "13":
             try:
                 session_id = int(input("Assessment session ID: ").strip())
                 if session_id < 1:
@@ -480,7 +505,7 @@ def interactive_menu():
             except (OSError, ValueError) as exc:
                 print(f"{Fore.RED}[!] Report error: {exc}{Style.RESET_ALL}")
 
-        elif choice == "13":
+        elif choice == "14":
             try:
                 session_id = int(input("Assessment session ID: ").strip())
                 if session_id < 1:
@@ -507,6 +532,24 @@ def interactive_menu():
             print(f"{Fore.RED}[!] Command not recognized.{Style.RESET_ALL}")
             
         input(f"\n{Fore.CYAN}Press [ENTER] to return to the main menu...{Style.RESET_ALL}")
+
+def run_strix_assessment(target, scan_mode=None, instruction=None, output_file=None, timeout=1800):
+    """Run the external Strix CLI on an authorized target and optionally save output."""
+    print(f"\n{Fore.CYAN}[*] Running Strix assessment on: {target}{Style.RESET_ALL}")
+    stream = output_file is None
+    output = run_strix(
+        target,
+        scan_mode=scan_mode,
+        instruction=instruction,
+        timeout=timeout,
+        stream=stream,
+    )
+    if output:
+        print(output)
+    if output_file:
+        save_results("Strix AI Pentesting", output, output_file)
+    return output
+
 
 def run_ai_assessment(request, authorized_targets, model=None):
     print("\n[GHOSTSEC AI] Initializing multi-round assessment...")
@@ -664,6 +707,14 @@ def main():
     export_parser.add_argument("--format", choices=("html", "pdf", "both"), default="html", help="Output format (default: html)")
     export_parser.add_argument("--output-dir", default="reports", help="Directory for exported reports (default: ./reports)")
 
+    strix_parser = subparsers.add_parser("strix", help="Run external Strix AI pentesting assessment")
+    strix_parser.add_argument("target", help="Authorized target URL, domain, IP, or local path")
+    strix_parser.add_argument("--scan-mode", choices=("quick", "standard", "deep"), help="Optional Strix scan mode")
+    strix_parser.add_argument("--instruction", help="Optional testing instruction for Strix")
+    strix_parser.add_argument("--timeout", type=int, default=1800, help="Timeout in seconds (1-3600, default: 1800)")
+    strix_parser.add_argument("-y", "--yes", action="store_true", help="Confirm authorization to assess the target")
+    strix_parser.add_argument("-o", "--output", help="Save output to a file")
+
     args = parser.parse_args()
 
     # Drop into interactive menu if no arguments are passed or -i is used
@@ -758,6 +809,23 @@ def main():
                 save_results('Phone Number OSINT', result, args.output)
         except (ValueError, RuntimeError) as exc:
             print(f"{Fore.RED}[!] {exc}{Style.RESET_ALL}")
+    elif args.command == "strix":
+        if not args.yes:
+            confirm = input(
+                f"Confirm you are authorized to assess '{args.target}' with Strix? [y/N]: "
+            ).strip().lower()
+            if confirm not in ("y", "yes"):
+                parser.exit(1, "[!] Strix assessment cancelled.\n")
+        try:
+            run_strix_assessment(
+                args.target,
+                scan_mode=args.scan_mode,
+                instruction=args.instruction,
+                output_file=args.output,
+                timeout=args.timeout,
+            )
+        except (ValueError, ScannerExecutionError) as exc:
+            parser.exit(1, f"[!] GhostSec Strix: {exc}\n")
 
 if __name__ == "__main__":
     main()
