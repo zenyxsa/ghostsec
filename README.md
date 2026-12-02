@@ -20,20 +20,33 @@ Use it only on systems, networks, domains, accounts, and data that you own or ar
 | OSINT | Public breach-metadata lookup and local phone-number validation/numbering metadata. |
 | Local AI | Ollama-backed chat and analysis of local JSON, text, and log reports. |
 | AI assessment agent | Validated model plans, a structured tool registry, explicit target authorization, and human approval before each execution round. |
+| Strix integration | Optional wrapper for the external [Strix](https://github.com/usestrix/strix) AI pentesting CLI with target confirmation and live output streaming. |
 | Assessment history | SQLite storage for sessions, tool results, findings, remediations, and final reports. |
 | Report export | HTML export without extra dependencies; optional PDF export using ReportLab. |
 
 ## Requirements
 
 - Python 3.10 or newer.
-- The Python packages in `requirements.txt`.
+- Required Python packages (in `requirements.txt`):
+  - `colorama>=0.4.6` — colored terminal output.
+  - `phonenumbers>=9.0.0` — local phone number parsing and numbering metadata.
+  - `requests>=2.31.0` — HTTP requests for URL/breach/Ollama/intel lookups.
+  - `beautifulsoup4>=4.12.0` — HTML parsing for public intelligence fetching.
+  - `ddgs>=9.0.0` — DuckDuckGo search for `search_intel`.
+- Optional Python package (in `requirements-optional.txt` / `[pdf]` extra):
+  - `reportlab>=4.0.0` — PDF report export.
 - Ollama and a locally available model for `ai-chat`, `ai-analyze`, and `ai-assess`.
-- Some agent tools call external system utilities. Install the tools you intend to use and ensure they are available on `PATH`:
+- External system utilities (install the ones you intend to use and ensure they are on `PATH`):
   - `nmap` for Nmap scans.
   - `whois` for registration lookups.
   - `whatweb` for web technology fingerprinting.
   - `dig` for DNS lookups.
   - `nikto` for active web-server checks.
+  - `curl` for HTTP header checks.
+- Optional **Strix** integration (`ghostsec strix` / interactive option `11`):
+  - `strix` CLI (`strix-agent`, e.g., `uv tool install strix-agent` or `curl -sSL https://strix.ai/install | bash`).
+  - Docker (`docker` CLI and running Docker daemon, with user in the `docker` group).
+  - LLM provider environment variables: `STRIX_LLM`, `LLM_API_KEY`, and optionally `LLM_API_BASE` (for local Ollama/LMStudio).
 
 The standard-library TCP scanner, SQLite database, and HTML exporter do not need those external programs. An agent tool whose executable is missing cannot complete its check.
 
@@ -188,6 +201,7 @@ The current registry includes:
 | `headers_lookup` | HTTP HEAD requests without following redirects. |
 | `dns_lookup` | DNS A, MX, NS, and TXT lookups. |
 | `nikto_scan` | Active web-server assessment using Nikto. |
+| `strix_scan` | External Strix AI security assessment (requires explicit approval). |
 | `search_intel` | Public security-intelligence, CVE, and remediation searches. |
 
 Example against a local system:
@@ -218,6 +232,37 @@ The addresses in that second example are documentation-only TEST-NET addresses; 
 - The public `search_intel` tool is passive and is not individually confirmation-gated in the registry. It is still included in the proposed action list, and the current agent loop asks for `YES` before executing any round that contains actions. Search requests use DuckDuckGo. Page fetching is limited to public HTTP(S) hosts, pins the connection to a validated public IP, refuses redirects, and caps response size. Search results and page content remain untrusted input.
 
 Nmap, Nikto, and other network checks can generate traffic and affect remote services. Authorization and approval do not remove the need to assess operational impact before running a check.
+
+## Strix AI Pentesting (`strix`)
+
+GhostSec can invoke the external [Strix](https://github.com/usestrix/strix) CLI on an explicitly authorized target via interactive menu option **`11`** or the `strix` subcommand.
+
+Setup:
+
+```sh
+# 1. Install the Strix CLI
+uv tool install strix-agent
+# (or: curl -sSL https://strix.ai/install | bash)
+
+# 2. Ensure Docker is installed and running
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+
+# 3. Configure an LLM provider (example using local Ollama)
+export STRIX_LLM="ollama/qwen2.5:7b"
+export LLM_API_BASE="http://localhost:11434"
+export LLM_API_KEY="ollama"
+```
+
+Usage:
+
+```sh
+# Run Strix in non-interactive mode (default timeout: 1800s)
+python ghostsec.py strix https://example.com --scan-mode quick -y
+
+# Include custom instructions and save output
+python ghostsec.py strix https://example.com --scan-mode standard --instruction "Check auth flows" --timeout 2400 -o strix-report.txt -y
+```
 
 ## Assessment history and reports
 
