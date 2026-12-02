@@ -257,31 +257,72 @@ Nmap, Nikto, and other network checks can generate traffic and affect remote ser
 
 GhostSec can invoke the external [Strix](https://github.com/usestrix/strix) CLI on an explicitly authorized target via interactive menu option **`11`** or the `strix` subcommand.
 
-Setup:
+### 1. Install Strix CLI
 
 ```sh
-# 1. Install the Strix CLI
 uv tool install strix-agent
 # (or: curl -sSL https://strix.ai/install | bash)
+```
 
-# 2. Ensure Docker is installed and running
+### 2. Start Docker and grant your user permission
+
+```sh
 sudo systemctl enable --now docker
 sudo usermod -aG docker "$USER"
+```
 
-# 3. Configure an LLM provider (example using local Ollama)
+After adding yourself to the `docker` group, **log out and log back in** (or run `newgrp docker` in your current terminal) so `docker` works without `sudo`.
+
+Verify Docker is ready:
+
+```sh
+docker ps
+```
+
+> **Note:** Strix only starts its sandbox container (`ghcr.io/usestrix/strix-sandbox`) while a scan is actively running, so `docker ps` will be empty when idle.
+
+### 3. Configure your LLM provider (example using local Ollama)
+
+First pull a model (for example `qwen2.5:7b`):
+
+```sh
+ollama pull qwen2.5:7b
+```
+
+Then set the environment variables for your shell:
+
+**Bash / Zsh:**
+
+```bash
 export STRIX_LLM="ollama/qwen2.5:7b"
 export LLM_API_BASE="http://localhost:11434"
 export LLM_API_KEY="ollama"
 ```
 
-Usage:
+**Fish (save permanently once with `set -Ux`):**
+
+```fish
+set -Ux STRIX_LLM "ollama/qwen2.5:7b"
+set -Ux LLM_API_BASE "http://localhost:11434"
+set -Ux LLM_API_KEY "ollama"
+```
+
+### 4. Launch GhostSec or run Strix directly
+
+Open the GhostSec interactive menu in **one command** (and choose option **`11`**):
+
+```sh
+.venv/bin/ghostsec
+```
+
+Or run Strix directly from the CLI:
 
 ```sh
 # Run Strix in non-interactive mode (default timeout: 1800s)
-python ghostsec.py strix https://example.com --scan-mode quick -y
+.venv/bin/ghostsec strix https://example.com --scan-mode quick -y
 
 # Include custom instructions and save output
-python ghostsec.py strix https://example.com --scan-mode standard --instruction "Check auth flows" --timeout 2400 -o strix-report.txt -y
+.venv/bin/ghostsec strix https://example.com --scan-mode standard --instruction "Check auth flows" --timeout 2400 -o strix-report.txt -y
 ```
 
 ## Assessment history and reports
